@@ -26,7 +26,7 @@ const DEFAULTS: Settings = {
   tempo: Object.fromEntries(TUNES.map((t) => [t.id, t.tempo])),
   swing: 0.6,
   space: 0.35,
-  colour: 0.5,
+  colour: 0.3,
   mute: { lead: false, piano: false, bass: false, drums: false },
 };
 
@@ -104,7 +104,14 @@ function start(hotData?: unknown) {
     $('tempo-v').textContent = tempo.value;
     $('swing-v').textContent = `${Math.round(+swing.value * 100)}%`;
     $('space-v').textContent = +space.value < 0.25 ? 'long lines' : +space.value > 0.65 ? 'lots of air' : 'balanced';
-    $('colour-v').textContent = +colour.value < 0.2 ? 'inside' : +colour.value > 0.7 ? 'outside' : 'some tension';
+    $('colour-v').textContent = `${Math.round(+colour.value * 100)}%`;
+  };
+  const fillSliders = () => {
+    tempo.value = String(player.bpm);
+    swing.value = String(settings.swing);
+    space.value = String(settings.space);
+    colour.value = String(settings.colour);
+    showSliders();
   };
   tempo.addEventListener('input', () => {
     settings.tempo[settings.tune] = +tempo.value;
@@ -152,6 +159,21 @@ function start(hotData?: unknown) {
     const b = (e.target as HTMLElement).closest('button');
     const p = PRESETS.find((x) => x.id === b?.dataset.id);
     if (p) ternary.set({ ...p.w });
+  });
+
+  // Back to the defaults, without changing the tune or stopping the music.
+  $('reset').addEventListener('click', () => {
+    Object.assign(settings, { ...DEFAULTS, tune: settings.tune, tempo: { ...DEFAULTS.tempo }, mute: { ...DEFAULTS.mute } });
+    player.setTempo(settings.tempo[settings.tune]);
+    player.setSwing(settings.swing);
+    gen.opts.space = settings.space;
+    gen.opts.colour = settings.colour;
+    for (const c of chans) {
+      player.setMute(c, settings.mute[c]);
+      $<HTMLInputElement>(`ch-${c}`).checked = !settings.mute[c];
+    }
+    fillSliders();
+    ternary.set({ ...DEFAULTS.weights }); // also saves, and redraws the preview
   });
 
   // ------------------------------------------------------------ mix readout
@@ -243,11 +265,7 @@ function start(hotData?: unknown) {
     player.swing = settings.swing;
     for (const c of chans) player.setMute(c, settings.mute[c]);
 
-    tempo.value = String(player.bpm);
-    swing.value = String(settings.swing);
-    space.value = String(settings.space);
-    colour.value = String(settings.colour);
-    showSliders();
+    fillSliders();
     for (const t of TUNES) $(`tune-${t.id}`).classList.toggle('on', t.id === tune.id);
     $('title').textContent = tune.title;
     $('meta').textContent = `${tune.composer} · key of ${tune.key} · ${tune.sections.map((s) => s.label).join('')} · ${timeline.bars} bars`;

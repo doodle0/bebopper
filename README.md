@@ -2,12 +2,30 @@
 
 Bebopper improvises bebop lines over a chord chart, with a rhythm section, for as long as you let it. It rests on one idea: **most of a bebop line can be described with three elements (arpeggios, enclosures and scales), and much of a line's character comes from how they are mixed.** You set that mix by dragging a dot inside a triangle, and hear the result within a beat or two.
 
-This README is mostly about the theory. To just play with it:
+**[Play it in the browser](https://doodle0.github.io/bebopper/)**, or run it locally:
 
 ```sh
 pnpm install
 pnpm dev
 ```
+
+The rest of this README is mostly about the theory.
+
+## Using it
+
+Pick a tune, press play (or the space bar) and drag the dot in the triangle. The presets under it are good starting points, and the arrow keys nudge the dot.
+
+| Control | What it does |
+| --- | --- |
+| Tempo, Swing | Speed, and how uneven the eighth notes are |
+| Phrasing | From long unbroken lines to short phrases with more rests |
+| Harmony | How far outside the key the soloist goes on V chords |
+| Band switches | Mute the soloist, piano, bass or drums, to play along or take the solo yourself |
+| Reset settings | Back to the defaults for everything above and the mix; the tune stays |
+
+Your settings are remembered between visits.
+
+The piano roll names the figure being played and the harmonic idea behind it, and the pattern library below highlights both as they go by. **Export chorus as MIDI** saves the latest chorus you heard, with the band; if a new chorus has only just begun, you get the one before it.
 
 ## The problem bebop solves
 
@@ -40,7 +58,7 @@ The neighbours can be outside the chord, or even the key, because the ear judges
 
 Two choices make enclosures work here:
 
-- **Targets are mostly guide tones.** The 3rd and 7th tell you whether a chord is major, minor or dominant, so they are chosen about three times as often as the root or 5th.
+- **Targets are mostly guide tones.** The 3rd and 7th tell you whether a chord is major, minor or dominant, so each is favoured over the root or 5th by about three to one, unless the line is already heading for a planned note (see below).
 - **The target belongs to the chord it lands on.** An enclosure can start over G7 and resolve to the 3rd of Cm7, so the line leads into the new chord.
 
 ## 3. Bebop scales: falling without losing the beat
@@ -59,13 +77,13 @@ beat   1     2     3     4
        C B   B♭ A  G F   E D      on the beat: C B♭ G E = C7
 ```
 
-The rule behind it is general: **where two chord tones are a whole step apart, fill the gap with the note between.** Applied to any mode, that produces its bebop scale, so the code stores modes and derives the passing tones.
+The rule behind it is general: **where two chord tones are a whole step apart, fill the gap with the note between.** Applied to a seven-note mode, that produces its bebop scale, so the code stores the modes and derives the passing tones.
 
 Direction matters just as much. **Lines tend to climb by arpeggio and fall by scale.** Chromatic passing tones belong to the way down: three falling half steps in a row are among Parker's most common figures, and three rising ones are rare.
 
 ## Barry Harris: one more note, and what to do when you get there
 
-The pianist Barry Harris spent decades teaching how bebop lines are built. Three parts of his method are in the pattern library, under his name.
+The pianist Barry Harris spent decades teaching how bebop lines are built. The parts of his method used here are marked with his name in the pattern library, apart from the scales, which have their own section there.
 
 **Eight-note scales.** Harris saw the extra note as more than a patch. Add one to a major scale and it splits into two chords: a sixth chord on the beats and a diminished chord between them.
 
@@ -86,7 +104,7 @@ So a line running down this scale keeps alternating between home and tension. Th
 | The tritone's minor | D♭ E♭ F♭ G♭ A♭ A B♭ C | D♭m6 | V, altered |
 | Diminished | C D♭ E♭ E F♯ G A B♭ | C♯ diminished | V7♭9 |
 
-The tritone's minor is the minor sixth diminished scale a half step above the dominant's root. Without its extra note, it is the altered scale. The diminished scale was, to Harris, not "half step, whole step" but a diminished chord plus the roots of the four dominant chords you get by lowering any one of its notes.
+The tritone's minor is the minor sixth diminished scale a half step above the dominant's root. Without its extra note, it is the altered scale. (The first two and this one come out of the fill-the-gap rule above; the other three are stored whole.) The diminished scale was, to Harris, not "half step, whole step" but a diminished chord plus the roots of the four dominant chords you get by lowering any one of its notes.
 
 **Half-step rules.** Which notes to add depends on where a run starts. On C7:
 
@@ -96,7 +114,9 @@ The tritone's minor is the minor sixth diminished scale a half step above the do
 | 3 | three half steps | E **E♭** D **D♭** C **B** B♭ A |
 | 2 or 6 | none | D C B♭ A G F |
 
-The extra note doesn't have to be a half step. On a C major chord he would also play C **D** B A G F E D, putting the 2nd where no half step fits.
+The extra note doesn't have to be a half step. On a C major chord he would also play C **D** B A G F E D, putting the 2nd where no half step fits. His **chromatic scale** applies that all the way down: mode notes on the beat, a half step between them where there is room, and the mode note above where there isn't. On C7 that starts C B B♭ C A A♭ G F♯.
+
+**Important arpeggios.** Harris's arpeggio is a triad with its bottom note repeated on top. On a dominant, three matter most: on C7, C major, G minor and B♭ major. The augmented triad on the root, C E G♯ C, leans into the resolution.
 
 **The 5-4-3-2 phrases.** Four short phrases named after the scale degree that sets them off. When a run reaches the 5th, "do five":
 
@@ -115,6 +135,8 @@ G  B  C  F  D  D♯ E  G  B  D  B C C♯  D
 ```
 
 He also advised soloists to **put the ii chord away**: over Dm7-G7, think only G7. The two scales have the same notes, so these phrases and runs treat a whole ii-V as one G7.
+
+You will hear one of these phrases, alone or linked, about once a chorus. All four in a row are much rarer, once in 20 or 30 choruses, because they need the line to be near the 5th and the harmony to stay on one scale for more than a bar and a half.
 
 *Sources: [barryharrismethod.com](https://barryharrismethod.com/method), which indexes his filmed classes, for the scales, the rules and the 4, 3 and 2; [Chris Parks's lessons](https://barryharrismethod.com/chris-parks-learn/small-phrases) for the 5 and the minor versions. Written accounts of the 5 differ slightly. We left out the 2 in minor because we found no clear spelling.*
 
@@ -136,24 +158,25 @@ The brackets on the chord chart show this reading, with Roman numerals. Each cho
 | --- | --- | --- |
 | I | ionian | 4 |
 | IV | lydian | |
-| ii | dorian | |
+| ii, and the iv of a backdoor cadence | dorian | |
 | iii | phrygian | ♭9, ♭13 |
 | vi | aeolian | ♭13 |
 | Minor tonic | melodic minor | |
 | Half-diminished ii | locrian | ♭9 |
-| V going to minor | phrygian dominant, sometimes altered | 4 |
-| V going to major | mixolydian, or borrowed from minor (below) | 4 |
+| Diminished chord | diminished (whole step first) | |
+| V going to minor | phrygian dominant, or one of the ideas below | 4 |
+| V going to major | mixolydian, or one of the ideas below | 4 |
 | IV7, II7, ♭VII7: dominants used for colour | lydian dominant | |
 
 **Avoid notes** are not forbidden. They work in passing, and sound wrong when a line stops on them. So they may pass by, but the line won't hold one or end a phrase on one.
 
-**Tension and release.** The V chord is where a line can go furthest out, because the resolution explains it afterwards. The Harmony slider sets how often the soloist reaches for:
+**Tension and release.** The V chord is where a line can go furthest out, because the resolution explains it afterwards. The Harmony slider sets how often the soloist leaves the key. It starts at 30%, found by ear like the mix: tension works best when most of the line is inside. The ideas are:
 
 - **Borrowed tones**: ♭9 and ♭13 from the parallel minor, even when the chord resolves to major.
 - **The altered scale**: ♭9, ♯9, ♭5 and ♭13 together.
 - **Eight-note dominants**: the seventh diminished, seventh ♭5 diminished and diminished scales above.
 - **Tritone substitution**: D♭7 for G7. They share the same 3rd and 7th (B and F), so the guide tones survive while everything else moves a half step from home.
-- **ii-V as one sound**: playing G7 through the whole of Dm7-G7.
+- **ii-V as one sound**: playing G7 through the whole of Dm7-G7, which is Harris's advice again.
 
 The soloist picks **one idea per group**, not per chord, so a whole ii-V is coloured as a single gesture. In a chain of ii-Vs, a figure is often repeated on the next one down, which makes a sequence.
 
@@ -167,7 +190,7 @@ A line sounds aimless when each figure is chosen only from the one before it. So
 2. Choose a landing note there and at every chord change on the way, so that the landings form a smooth, gently falling path.
 3. Improvise a dozen versions of each figure and favour those that arrive on the landing notes.
 
-Textbooks describe the path as **guide tones**: the 7th of each chord falling to the 3rd of the next. That is real, but less strict than it is usually taught. In Parker's fast solos the two notes are linked at only about 14% of chord changes that fall a fifth. He lands on the 5th or root as often as the 3rd, so the landing notes here follow his habits, not the textbook's.
+Textbooks describe the path as **guide tones**: the 7th of each chord falling to the 3rd of the next. That is real, but less strict than it is usually taught. In Parker's fast solos the two notes are linked at only about 14% of chord changes that fall a fifth. He lands on the 5th about as often as the 3rd, and on the root not much less, so the landing notes here follow his habits, not the textbook's.
 
 On the piano roll, planned landings are outlined.
 
@@ -181,7 +204,7 @@ The three shares always add up to 100%, so every possible mix is a point in a tr
 
 The elements have different lengths, so picking them at random with these weights would give the wrong proportions. Instead the generator counts the last 64 notes and favours whichever element has fallen behind. The hollow dot in the triangle shows the mix you are actually hearing.
 
-The default, 25% arpeggio, 20% enclosure and 55% scale, was found by ear. So was 30:10:60, the other preset. Both sit well away from an even blend: bebop is mostly linear, with arpeggios to climb and enclosures for emphasis.
+The default, 25% arpeggio, 20% enclosure and 55% scale, was found by ear. So was the 30:10:60 preset. Both sit well away from an even blend: bebop is mostly linear, with arpeggios to climb and enclosures for emphasis.
 
 ## From elements to phrases
 
@@ -196,23 +219,24 @@ Correct notes in an even stream sound like an exercise. The generator also handl
 
 ## Checking it against Parker
 
-The [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/dbformat/dbcontent.html) contains note-by-note transcriptions of jazz solos. We compared the generator, at its default mix, with the six Charlie Parker solos there at 200 bpm or faster:
+The [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/dbformat/dbcontent.html) contains note-by-note transcriptions of jazz solos. We compared the generator, at its default settings, with the six Charlie Parker solos there at 200 bpm or faster:
 
 | | Parker | Bebopper |
 | --- | --- | --- |
-| Chord tones on the beat | 63% | 77% |
+| Chord tones on the beat | 63% | 78% |
 | Triplet notes | 21% | 14% |
 | Longer notes inside a phrase | 13% | 5% |
-| Leaps of a fourth or more | 12% | 9% |
-| Phrases starting off the beat | 66% | 72% |
+| Leaps of a fourth or more | 12% | 10% |
+| 7th falling to the next 3rd | 14% | 11% |
+| Phrases starting off the beat | 66% | 68% |
 | Median phrase length (notes) | 14.5 | 17 |
 | Overlap in four-note figures | 0.51 | 0.39 |
 
-The last row compares how often each four-note shape turns up, from 0 (nothing in common) to 1 (identical). Parker's 0.51 is one half of his phrases against the other, so that is the realistic ceiling.
+The last row compares how often each four-note shape turns up, from 0 (nothing in common) to 1 (identical). Parker's 0.51 is one half of his phrases against the other, so that is the realistic ceiling. Adding Harris's vocabulary left this score about where it was: it widened what the soloist can say without making the line measurably more like Parker's.
 
 The first row is the most interesting musically. "Chord tones on the beat" is a strong tendency, not a law: Parker breaks it over a third of the time, with superimposed harmony, delayed resolutions and blues phrasing. Bebopper follows the textbook more closely than he did.
 
-**What the model leaves out:** sixteenth-note runs, developing a motif beyond echoing its opening, quoting, blues inflection, and interaction between soloist and band. Three elements describe much of the vocabulary, but not the storytelling.
+**What the model leaves out:** sixteenth-note runs, developing a motif beyond echoing its opening, quoting, blues inflection, and any interaction between soloist and band beyond sharing the same harmony. Three elements describe much of the vocabulary, but not the storytelling.
 
 ## The tunes
 
@@ -226,13 +250,15 @@ The charts were checked against transcriptions in the same database. Where we ch
 
 | File | Contents |
 | --- | --- |
-| [`src/theory.ts`](src/theory.ts) | Chords, modes, avoid notes, passing tones |
+| [`src/theory.ts`](src/theory.ts) | Chords, modes, avoid notes, passing tones, eight-note scales |
 | [`src/analysis.ts`](src/analysis.ts) | Grouping the chart into ii-Vs, turnarounds and so on |
-| [`src/harmony.ts`](src/harmony.ts) | One idea per group: modes and substitutions |
-| [`src/patterns.ts`](src/patterns.ts) | The vocabulary of all three elements, as editable data |
-| [`src/generator.ts`](src/generator.ts) | Phrasing, voice leading and mix steering |
+| [`src/harmony.ts`](src/harmony.ts) | One idea per group: modes and substitutions; hearing a ii-V as its V |
+| [`src/patterns.ts`](src/patterns.ts) | The vocabulary as editable data, including the 5-4-3-2 phrases |
+| [`src/generator.ts`](src/generator.ts) | Planning, phrasing, voice leading and mix steering |
 | [`src/tunes.ts`](src/tunes.ts) | Chord charts |
 | [`src/band.ts`](src/band.ts) | Walking bass, piano and drums |
 | [`src/audio.ts`](src/audio.ts) | Synthesized instruments and swing timing |
+| [`src/midi.ts`](src/midi.ts) | MIDI export |
+| [`src/ternary.ts`](src/ternary.ts), [`src/views.ts`](src/views.ts) | The triangle, chord chart and piano roll |
 
-To add a lick, add a line to `patterns.ts`; it will be transposed, voice-led and shown in the pattern library automatically. `pnpm test` checks the musical rules above, and `pnpm build` makes a static site in `dist/`.
+To add a lick, add a line to `patterns.ts`; it will be transposed, voice-led and shown in the pattern library automatically. `pnpm test` checks many of the rules above, including the spelling of Harris's phrases and scales, and `pnpm build` makes a static site in `dist/`. Every push to `master` is tested, built and deployed to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml).

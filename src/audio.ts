@@ -167,11 +167,16 @@ export class Synth {
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 2600;
-    lp.connect(env).connect(this.out.piano);
+    lp.frequency.value = 3800;
+    // A little treble so the voicings speak over the bass and drums.
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 900;
+    shelf.gain.value = 3;
+    lp.connect(shelf).connect(env).connect(this.out.piano);
     midis.forEach((m, i) => {
       const spread = i * 0.006; // a hint of a roll
-      for (const [type, mult, gain] of [['triangle', 1, 0.8], ['sine', 2, 0.25], ['sine', 4, 0.06]] as const) {
+      for (const [type, mult, gain] of [['triangle', 1, 0.8], ['sine', 2, 0.32], ['sine', 4, 0.11]] as const) {
         const o = ctx.createOscillator();
         o.type = type;
         o.frequency.value = mtof(m) * mult;

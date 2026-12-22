@@ -82,7 +82,7 @@ export class ImprovGenerator {
   /** Uses per pattern id, for the pattern-library display. */
   usage: Record<string, number> = {};
   weights: Weights = { arp: 1 / 3, enc: 1 / 3, scale: 1 / 3 };
-  opts: GenOptions = { low: 55, high: 82, space: 0.35, colour: 0.5 };
+  opts: GenOptions = { low: 55, high: 82, space: 0.35, colour: 0.3 };
 
   private cursor: number;
   private p = 67;

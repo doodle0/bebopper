@@ -29,7 +29,7 @@ const M = MODES;
 
 export class Harmony {
   /** 0 = strictly inside the key, 1 = lots of altered and substituted dominants. */
-  colour = 0.5;
+  colour = 0.3;
   readonly groups: Group[];
   private passes = new Map<number, Pass>();
 
@@ -102,7 +102,7 @@ export class Harmony {
 
   private choose(g: Group): Idea {
     if (!g.changes.some((c) => c.job === 'V' || c.job === 'link')) return 'inside';
-    const k = this.colour * 2; // weights below are for the default colour
+    const k = this.colour * 2; // the weights below are as they apply at colour 0.5
     const hasII = g.changes.some((c) => c.job === 'ii');
     const w: [Idea, number][] = [
       ['inside', Math.max(0.02, 0.45 * (2 - k))],

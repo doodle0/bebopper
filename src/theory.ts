@@ -110,9 +110,9 @@ export const MODES = {
 } satisfies Record<string, Mode>;
 
 /**
- * The eight-note scales the line runs down. None of these is stored for the
- * generator: `stepDown` derives each one from its mode. They are listed here
- * for the library, and the tests check that the two agree.
+ * The eight-note scales the line runs down, listed for the library. The line
+ * itself comes from `stepDown`, which fills in a seven-note mode or follows an
+ * eight-note one as it is; the tests check that the two agree.
  */
 export interface EightNote {
   id: string;

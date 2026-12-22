@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bebopper</title>
+  <meta name="claude:search" content="Bebopper is a bebop improvisation generator that plays endless solos over Rhythm Changes, Confirmation and Donna Lee with a swinging rhythm section. Drag a dot inside a triangle to mix arpeggios, enclosures and bebop scales, and watch each phrase appear on the chord chart and a piano roll labelled by pattern. It looks like a cobalt jazz record sleeve with condensed lettering.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="band top">
+    <div class="brand">
+      <h1>Bebopper</h1>
+      <p>Endless bebop lines built from arpeggios, enclosures and bebop scales. You set the mix.</p>
+    </div>
+    <nav id="tunes" class="tunes" aria-label="Tune"></nav>
+    <div class="transport">
+      <button type="button" id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-stop" d="M6 6h12v12H6z"/></svg><span id="play-t">Play</span></button>
+      <label class="slider"><span>Tempo <output id="tempo-v"></output></span><input type="range" id="tempo" min="80" max="320" step="2"></label>
+      <label class="slider"><span>Swing <output id="swing-v"></output></span><input type="range" id="swing" min="0.5" max="0.72" step="0.01"></label>
+      <label class="slider"><span>Phrasing <output id="space-v"></output></span><input type="range" id="space" min="0" max="1" step="0.05"></label>
+      <div id="mixer" class="mixer" role="group" aria-label="Band"></div>
+    </div>
+  </header>
+
+  <main class="band stage">
+    <section class="mixpanel" aria-labelledby="mix-h">
+      <h2 id="mix-h">Mix</h2>
+      <div class="tri-wrap">
+        <span class="vx arp">Arpeggio</span>
+        <div id="tri"></div>
+        <span class="vx enc">Enclosure</span>
+        <span class="vx scale">Scale</span>
+      </div>
+      <div id="mix" class="mix"></div>
+      <p class="hint">The bar shows each element's share of the last 64 notes heard. The tick is your target, and the hollow dot in the triangle is where the line really sits.</p>
+      <div id="presets" class="presets" role="group" aria-label="Presets"></div>
+    </section>
+    <section class="tunepanel" aria-labelledby="title">
+      <div class="tunehead">
+        <div><h2 id="title"></h2><p id="meta"></p></div>
+        <span id="chorus" class="chorus"></span>
+      </div>
+      <div id="chart"></div>
+      <div class="line" aria-labelledby="line-h">
+        <div class="linehead">
+          <h2 id="line-h">The line</h2>
+          <p id="now"></p>
+          <button type="button" id="export" class="ghostbtn">Export chorus as MIDI</button>
+        </div>
+        <div id="roll" class="rollwrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="band library-band" aria-labelledby="lib-h">
+    <h2 id="lib-h">Pattern library</h2>
+    <div id="library" class="library"></div>
+  </section>
+
+  <footer class="band foot">
+    <p>Changes: all three charts were checked against solo transcriptions in the Weimar Jazz Database, with a few common lead-sheet variants. A dominant that resolves to a minor chord takes a ♭9. Space bar plays and stops, and the arrow keys nudge the mix dot.</p>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

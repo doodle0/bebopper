@@ -1,0 +1,26 @@
+{
+  "name": "bebopper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Intuitive bebop improvisation generator: arpeggios, enclosures and bebop scales, mixed on a ternary plot.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.22.0",
+      "onFail": "download"
+    }
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

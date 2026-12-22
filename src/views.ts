@@ -1,6 +1,8 @@
 // Chord chart with per-bar mini piano rolls, and a large roll of the current line.
 
 import { Cell, Note } from './generator';
+import type { Group } from './analysis';
+import type { Harmony } from './harmony';
 import { Element } from './patterns';
 import { pitchName } from './theory';
 import { SLOTS_PER_BAR, Timeline } from './tunes';
@@ -38,7 +40,7 @@ export class Chart {
   private current = -1;
   private sig: string[] = [];
 
-  constructor(private tl: Timeline, private onSeek?: (bar: number) => void) {
+  constructor(private tl: Timeline, groups: Group[], private onSeek?: (bar: number) => void) {
     this.el = document.createElement('div');
     this.el.className = 'chart';
     let bar = 0;
@@ -55,17 +57,29 @@ export class Chart {
         const syms = b.split(/\s+/).filter(Boolean);
         const ch = document.createElement('div');
         ch.className = 'chords';
-        for (const s of syms) {
+        syms.forEach((s, i) => {
+          const slot = (bar + i / syms.length) * SLOTS_PER_BAR;
           const span = document.createElement('span');
           span.textContent = pretty(s);
+          const change = groups.flatMap((g) => g.changes).find((c) => c.start === slot);
+          const rn = document.createElement('small');
+          rn.textContent = change?.numeral ?? '';
+          span.append(rn);
           ch.append(span);
-        }
+        });
+        // The bracket: which harmonic group this bar belongs to.
+        const g = groups.find((x) => bar * SLOTS_PER_BAR >= x.start && bar * SLOTS_PER_BAR < x.end)!;
+        const br = document.createElement('div');
+        br.className = `group${g.kind === 'single' ? ' lone' : ''}`;
+        if (g.start === bar * SLOTS_PER_BAR) br.classList.add('first');
+        if (g.end <= (bar + 1) * SLOTS_PER_BAR) br.classList.add('last');
+        br.textContent = g.start === bar * SLOTS_PER_BAR && g.kind !== 'single' ? g.label : '';
         const cv = document.createElement('canvas');
         const head = document.createElement('i');
         head.className = 'head';
-        cell.append(ch, cv, head);
+        cell.append(br, ch, cv, head);
         const n = bar;
-        cell.title = `Bar ${n + 1}`;
+        cell.title = `Bar ${n + 1}: ${g.label}`;
         if (this.onSeek) cell.addEventListener('dblclick', () => this.onSeek!(n));
         row.append(cell);
         this.cells.push(cell);
@@ -130,13 +144,13 @@ export class Roll {
     this.el.className = 'roll';
   }
 
-  draw(notes: Note[], cells: Cell[], now: number | null, colors: Colors, low: number, high: number) {
+  draw(notes: Note[], cells: Cell[], harmony: Harmony, now: number | null, colors: Colors, low: number, high: number) {
     const { ctx, w, h } = fitCanvas(this.el);
     this.bars = w < 640 ? 2 : 4;
     const span = this.bars * SLOTS_PER_BAR;
     const cur = Math.max(0, now ?? 0);
     const start = Math.floor(cur / span) * span;
-    const top = 30; // chord row
+    const top = 50; // group row + chord row
     const lab = 26; // cell label row
     const pTop = top + lab + 6;
     const pBot = h - 8;
@@ -175,13 +189,32 @@ export class Roll {
       const seg = this.tl.chordAt(s);
       const end = Math.min(start + span, s - this.tl.local(s) + seg.end);
       ctx.fillStyle = colors.ink;
-      ctx.fillText(pretty(seg.symbol), (s - start) * sx + 8, top / 2 + 1);
+      ctx.fillText(pretty(seg.symbol), (s - start) * sx + 8, 36);
       s = end;
+    }
+    // Harmonic groups, and the idea the soloist has picked for each.
+    ctx.font = '500 12px Inter, system-ui, sans-serif';
+    for (let g = start; g < start + span; ) {
+      const p = harmony.pass(g);
+      if (p.group.kind !== 'single' && (now === null || p.start <= now + SLOTS_PER_BAR)) {
+        const x1 = Math.max(0, (p.start - start) * sx) + 4;
+        const x2 = Math.min(w, (p.end - start) * sx) - 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x1, 0, x2 - x1, 22);
+        ctx.clip();
+        ctx.fillStyle = colors.line;
+        ctx.fillRect(x1, 0, x2 - x1, 20);
+        ctx.fillStyle = colors.ink;
+        ctx.fillText(`${p.group.label}: ${p.idea}`, x1 + 6, 11);
+        ctx.restore();
+      }
+      g = p.end;
     }
     ctx.font = '600 11px Inter, system-ui, sans-serif';
     ctx.fillStyle = colors.faint;
     ctx.textAlign = 'right';
-    ctx.fillText(`bars ${this.tl.local(start) / SLOTS_PER_BAR + 1}–${this.tl.local(start) / SLOTS_PER_BAR + this.bars}`, w - 6, top / 2 + 1);
+    ctx.fillText(`bars ${this.tl.local(start) / SLOTS_PER_BAR + 1}–${this.tl.local(start) / SLOTS_PER_BAR + this.bars}`, w - 6, 36);
     ctx.textAlign = 'left';
 
     const limit = now === null ? Infinity : now + 0.5;
@@ -217,6 +250,12 @@ export class Roll {
       roundRect(ctx, x + 1, y - hgt / 2, nw, hgt, 3);
       ctx.fill();
       ctx.globalAlpha = 1;
+      if (n.landing) {
+        ctx.strokeStyle = colors.ink;
+        ctx.lineWidth = 2;
+        roundRect(ctx, x + 1, y - hgt / 2 - 1, nw, hgt + 2, 4);
+        ctx.stroke();
+      }
       if (nw > 18) {
         ctx.fillStyle = colors.field;
         ctx.fillText(pitchName(n.midi), x + 4, y + 0.5);

@@ -3,7 +3,8 @@ import { COUNT_IN, Channel, Player } from './audio';
 import { Band } from './band';
 import { ImprovGenerator, Weights } from './generator';
 import { toMidi } from './midi';
-import { ALL_PATTERNS, ELEMENTS, ELEMENT_LABEL, Element } from './patterns';
+import { ALL_PATTERNS, ELEMENTS, ELEMENT_LABEL, Element, PatternBase } from './patterns';
+import { EIGHT_NOTE } from './theory';
 import { Ternary } from './ternary';
 import { TUNES, Timeline } from './tunes';
 import { Chart, Roll, readColors } from './views';
@@ -14,16 +15,18 @@ interface Settings {
   tempo: Record<string, number>;
   swing: number;
   space: number;
+  colour: number;
   mute: Record<Channel, boolean>;
 }
 
 const KEY = 'bebopper.settings.v1';
 const DEFAULTS: Settings = {
   tune: 'rhythm',
-  weights: { arp: 0.34, enc: 0.3, scale: 0.36 },
+  weights: { arp: 0.25, enc: 0.2, scale: 0.55 },
   tempo: Object.fromEntries(TUNES.map((t) => [t.id, t.tempo])),
   swing: 0.6,
   space: 0.35,
+  colour: 0.5,
   mute: { lead: false, piano: false, bass: false, drums: false },
 };
 
@@ -45,8 +48,19 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ELEMENT_BLURB: Record<Element, string> = {
   arp: 'Chord tones stacked in thirds, often from the 3rd up to the 9th.',
   enc: 'Neighbour notes above and below that surround a chord tone and land on it on the beat.',
-  scale: 'Bebop scales: an added passing tone keeps chord tones on the beat.',
+  scale: 'Each chord’s mode, run downwards with passing tones that keep chord tones on the beat.',
 };
+
+const HARRIS_BLURB: Record<Element, string> = {
+  arp: 'Triads with the bottom note repeated on top. On a dominant, those on the root, 5th and ♭7 matter most.',
+  enc: '',
+  scale: 'His half-step rules, then the 5-4-3-2 phrases: when the line reaches that degree, it can play that phrase. The 3 by itself is 3-5-7-9, under arpeggios.',
+};
+
+const DEGREE = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
+
+const patternList = (ps: PatternBase[]) =>
+  `<ol>${ps.map((p) => `<li id="pat-${p.id}"><span>${p.name}</span><em id="use-${p.id}">0</em></li>`).join('')}</ol>`;
 
 function start(hotData?: unknown) {
   const settings = load(hotData);
@@ -85,10 +99,12 @@ function start(hotData?: unknown) {
   const tempo = $<HTMLInputElement>('tempo');
   const swing = $<HTMLInputElement>('swing');
   const space = $<HTMLInputElement>('space');
+  const colour = $<HTMLInputElement>('colour');
   const showSliders = () => {
     $('tempo-v').textContent = tempo.value;
     $('swing-v').textContent = `${Math.round(+swing.value * 100)}%`;
     $('space-v').textContent = +space.value < 0.25 ? 'long lines' : +space.value > 0.65 ? 'lots of air' : 'balanced';
+    $('colour-v').textContent = +colour.value < 0.2 ? 'inside' : +colour.value > 0.7 ? 'outside' : 'some tension';
   };
   tempo.addEventListener('input', () => {
     settings.tempo[settings.tune] = +tempo.value;
@@ -105,6 +121,14 @@ function start(hotData?: unknown) {
     if (!player.playing) schedulePreview();
   });
 
+  colour.addEventListener('input', () => {
+    settings.colour = +colour.value;
+    gen.opts.colour = +colour.value;
+    save();
+    showSliders();
+    if (!active) schedulePreview();
+  });
+
   // ------------------------------------------------------------- mixer
   const chans: Channel[] = ['lead', 'piano', 'bass', 'drums'];
   $('mixer').innerHTML = chans.map((c) => `<label><input type="checkbox" id="ch-${c}"> ${c[0].toUpperCase() + c.slice(1)}</label>`).join('');
@@ -116,6 +140,8 @@ function start(hotData?: unknown) {
 
   // ------------------------------------------------------------ presets
   const PRESETS: { id: string; name: string; w: Weights }[] = [
+    { id: 'sweet', name: 'Sweet spot 25:20:55', w: { arp: 0.25, enc: 0.2, scale: 0.55 } },
+    { id: 'lean', name: 'Lean 30:10:60', w: { arp: 0.3, enc: 0.1, scale: 0.6 } },
     { id: 'even', name: 'Even thirds', w: { arp: 1 / 3, enc: 1 / 3, scale: 1 / 3 } },
     { id: 'vertical', name: 'Vertical', w: { arp: 0.62, enc: 0.23, scale: 0.15 } },
     { id: 'linear', name: 'Linear', w: { arp: 0.15, enc: 0.2, scale: 0.65 } },
@@ -155,8 +181,16 @@ function start(hotData?: unknown) {
     <section class="lib ${e}">
       <h3>${ELEMENT_LABEL[e]}s</h3>
       <p>${ELEMENT_BLURB[e]}</p>
-      <ol>${ALL_PATTERNS[e].map((p) => `<li id="pat-${p.id}"><span>${p.name}</span><em id="use-${p.id}">0</em></li>`).join('')}</ol>
+      ${patternList(ALL_PATTERNS[e].filter((p) => !p.harris))}
+      ${ALL_PATTERNS[e].some((p) => p.harris) ? `<h4>From Barry Harris</h4><p>${HARRIS_BLURB[e]}</p>${patternList(ALL_PATTERNS[e].filter((p) => p.harris))}` : ''}
     </section>`).join('');
+  $('scales').innerHTML = EIGHT_NOTE.map((s) => `
+    <li id="esc-${s.id}">
+      <strong>${s.name}</strong>
+      <span class="degs">${s.notes.map((n) => `<span class="${s.beat.includes(n) ? 'beat' : ''}">${DEGREE[n]}</span>`).join(' ')}</span>
+      <span class="use">${s.use}</span>
+    </li>`).join('');
+  let activeScale = '';
   let activePat = '';
   function renderLibrary(now: number | null) {
     for (const e of ELEMENTS) for (const p of ALL_PATTERNS[e]) $(`use-${p.id}`).textContent = String(gen.usage[p.id] ?? 0);
@@ -166,6 +200,13 @@ function start(hotData?: unknown) {
       if (activePat) $(`pat-${activePat}`)?.classList.remove('on');
       if (id) $(`pat-${id}`)?.classList.add('on');
       activePat = id;
+    }
+    const mode = cell && now !== null ? gen.harmony.at(now).mode : null;
+    const scale = EIGHT_NOTE.find((s) => s.mode === mode)?.id ?? '';
+    if (scale !== activeScale) {
+      if (activeScale) $(`esc-${activeScale}`).classList.remove('on');
+      if (scale) $(`esc-${scale}`).classList.add('on');
+      activeScale = scale;
     }
     $('now').textContent = cell ? cell.label : player.playing ? (now !== null && now < 0 ? 'Count-in…' : '…') : 'Press play, then drag the dot to change the mix.';
     $('now').className = cell ? cell.el : '';
@@ -186,6 +227,7 @@ function start(hotData?: unknown) {
     gen = new ImprovGenerator(timeline, Math.random);
     gen.weights = settings.weights;
     gen.opts.space = settings.space;
+    gen.opts.colour = settings.colour;
     if (player) player.gen = gen;
   }
 
@@ -195,7 +237,7 @@ function start(hotData?: unknown) {
     timeline = new Timeline(tune);
     makeGenerator();
     gen.generateUntil(timeline.length);
-    band = new Band(timeline);
+    band = new Band(timeline, gen.harmony);
     player = new Player(timeline, gen, band);
     player.bpm = settings.tempo[tune.id] ?? tune.tempo;
     player.swing = settings.swing;
@@ -204,12 +246,13 @@ function start(hotData?: unknown) {
     tempo.value = String(player.bpm);
     swing.value = String(settings.swing);
     space.value = String(settings.space);
+    colour.value = String(settings.colour);
     showSliders();
     for (const t of TUNES) $(`tune-${t.id}`).classList.toggle('on', t.id === tune.id);
     $('title').textContent = tune.title;
     $('meta').textContent = `${tune.composer} · key of ${tune.key} · ${tune.sections.map((s) => s.label).join('')} · ${timeline.bars} bars`;
 
-    chart = new Chart(timeline);
+    chart = new Chart(timeline, gen.harmony.groups);
     $('chart').replaceChildren(chart.el);
     roll = new Roll(timeline);
     $('roll').replaceChildren(roll.el);
@@ -233,7 +276,7 @@ function start(hotData?: unknown) {
     }
     window.clearTimeout(previewTimer);
     makeGenerator(); // fresh line from bar 1
-    band = new Band(timeline);
+    band = new Band(timeline, gen.harmony);
     player.band = band;
     setPlaying(true);
     try {
@@ -286,7 +329,7 @@ function start(hotData?: unknown) {
     const now = player.now();
     const { low, high } = gen.opts;
     chart.update(gen.notes, now, colors, low, high);
-    roll.draw(gen.notes, gen.cells, now, colors, low, high);
+    roll.draw(gen.notes, gen.cells, gen.harmony, now, colors, low, high);
     if (frame++ % 6 === 0) {
       renderMix();
       renderLibrary(now);

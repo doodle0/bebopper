@@ -2,6 +2,7 @@
 // generated one bar at a time so it follows the chart forever.
 
 import { Rng } from './generator';
+import type { Harmony } from './harmony';
 import { Chord, Quality, def, mod12 } from './theory';
 import { SLOTS_PER_BAR, Timeline, sameChord } from './tunes';
 
@@ -33,7 +34,7 @@ export class Band {
   private compCenter = 62;
   private lastBar = -1;
 
-  constructor(private timeline: Timeline, private rng: Rng = Math.random) {}
+  constructor(private timeline: Timeline, private harmony: Harmony, private rng: Rng = Math.random) {}
 
   bar(bar: number): BarParts {
     let parts = this.cache.get(bar);
@@ -109,8 +110,17 @@ export class Band {
 
   // ------------------------------------------------------------------ comp
 
-  private voicing(c: Chord): number[] {
-    const [a, b] = VOICINGS[c.quality];
+  private voicing(written: Chord, slot: number): number[] {
+    let c = written;
+    let [a, b] = VOICINGS[c.quality];
+    if (c.quality === 'dom' || c.quality === 'domb9') {
+      // Colour dominants the way the soloist hears them: same 9th, same 13th, same substitution.
+      const heard = this.harmony.at(slot);
+      const { stack } = heard.mode;
+      c = heard;
+      a = [4, stack[6] - 12, 10, stack[4]];
+      b = [10, stack[4], 16, stack[6]];
+    }
     let best: number[] = [];
     let bestD = Infinity;
     for (const form of [a, b]) {
@@ -136,7 +146,7 @@ export class Band {
     }
     for (const seg of segs) {
       const len = seg.end - seg.start;
-      const v = this.voicing(seg.chord);
+      const v = this.voicing(seg.chord, seg.start);
       // Comping rhythms relative to the chord's first slot (eighths).
       const patterns: number[][] = len >= 8
         ? [[0, 3], [3], [-1, 3], [1, 5], [3, 6], [0], [-1], [2, 5]]

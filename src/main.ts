@@ -45,6 +45,9 @@ function load(extra?: unknown): Settings {
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Write only real changes, so an idle readout costs no layout. */
+const setText = (id: string, text: string) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+
 const ELEMENT_BLURB: Record<Element, string> = {
   arp: 'Chord tones stacked in thirds, often from the 3rd up to the 9th.',
   enc: 'Neighbour notes above and below that surround a chord tone and land on it on the beat.',
@@ -230,7 +233,7 @@ function start(hotData?: unknown) {
   let activeScale = '';
   let activePat = '';
   function renderLibrary(now: number | null) {
-    for (const e of ELEMENTS) for (const p of ALL_PATTERNS[e]) $(`use-${p.id}`).textContent = String(gen.usage[p.id] ?? 0);
+    for (const e of ELEMENTS) for (const p of ALL_PATTERNS[e]) setText(`use-${p.id}`, String(gen.usage[p.id] ?? 0));
     const cell = now === null ? undefined : gen.cells.find((c) => c.slot <= now && c.end > now);
     const id = cell?.pattern ?? '';
     if (id !== activePat) {
@@ -245,7 +248,7 @@ function start(hotData?: unknown) {
       if (scale) $(`esc-${scale}`).classList.add('on');
       activeScale = scale;
     }
-    $('now').textContent = cell ? cell.label : player.playing ? (now !== null && now < 0 ? 'Count-in…' : '…') : 'Press play, then drag the dot to change the mix.';
+    setText('now', cell ? cell.label : player.playing ? (now !== null && now < 0 ? 'Count-in…' : '…') : 'Press play, then drag the dot to change the mix.');
     $('now').className = cell ? cell.el : '';
   }
 
@@ -315,7 +318,8 @@ function start(hotData?: unknown) {
     } catch { /* unsupported, refused, or low battery */ }
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !active) return;
+    if (!active) return;
+    if (document.hidden) { player.topUp(); return; }
     void keepAwake(true); // the browser drops the lock whenever the page is hidden
     player.resume();
   });
@@ -384,27 +388,36 @@ function start(hotData?: unknown) {
   function renderDock(now: number | null) {
     const at = Math.max(0, Math.floor(now ?? 0));
     const cell = now === null ? undefined : gen.cells.find((c) => c.slot <= now && c.end > now);
-    const set = (id: string, text: string) => { if ($(id).textContent !== text) $(id).textContent = text; };
-    set('dock-chord', pretty(timeline.chordAt(at).symbol));
-    set('dock-next', now === null ? '' : `then ${pretty(timeline.chordAt(timeline.changeAfter(at)).symbol)}`);
-    set('dock-now', now === null ? timeline.tune.title : now < 0 ? 'Count-in…' : cell?.label.split(' · ')[0] ?? '…');
+    setText('dock-chord', pretty(timeline.chordAt(at).symbol));
+    setText('dock-next', now === null ? '' : `then ${pretty(timeline.chordAt(timeline.changeAfter(at)).symbol)}`);
+    setText('dock-now', now === null ? timeline.tune.title : now < 0 ? 'Count-in…' : cell?.label.split(' · ')[0] ?? '…');
     $('dock-now').className = cell?.el ?? '';
   }
 
   let frame = 0;
-  const loop = () => {
+  // Drawing competes with the audio, so phones draw half as often and nobody
+  // draws what is scrolled out of view.
+  const onScreen = new Set<globalThis.Element>();
+  const watcher = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target))));
+  watcher.observe($('chart'));
+  watcher.observe($('roll'));
+  const minGap = matchMedia('(pointer: coarse)').matches ? 30 : 0;
+  let drawn = 0;
+  const loop = (at: number) => {
+    requestAnimationFrame(loop);
+    if (at - drawn < minGap) return;
+    drawn = at;
     const now = player.now();
     const { low, high } = gen.opts;
-    chart.update(gen.notes, now, colors, low, high);
-    roll.draw(gen.notes, gen.cells, gen.harmony, now, colors, low, high);
+    if (onScreen.has($('chart'))) chart.update(gen.notes, now, colors, low, high);
+    if (onScreen.has($('roll'))) roll.draw(gen.notes, gen.cells, gen.harmony, now, colors, low, high);
     if (frame++ % 6 === 0) {
       renderMix();
       renderLibrary(now);
       renderDock(now);
       const chorus = now === null ? 0 : Math.floor(Math.max(0, now) / timeline.length) + 1;
-      $('chorus').textContent = now === null ? '' : now < 0 ? `count-in ${Math.floor((now + COUNT_IN) / 2) + 1}` : `chorus ${chorus}`;
+      setText('chorus', now === null ? '' : now < 0 ? `count-in ${Math.floor((now + COUNT_IN) / 2) + 1}` : `chorus ${chorus}`);
     }
-    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }

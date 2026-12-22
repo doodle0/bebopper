@@ -17,6 +17,7 @@ export class Synth {
   private noise: AudioBuffer;
   private reverb: ConvolverNode;
   private reverbSend: GainNode;
+  private pianoWave: PeriodicWave;
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -45,6 +46,13 @@ export class Synth {
       return n;
     };
     this.out = { lead: mk(LEVEL.lead, 1), piano: mk(LEVEL.piano, 0.8), bass: mk(LEVEL.bass, 0.2), drums: mk(LEVEL.drums, 0.5) };
+
+    // A triangle with its octave and double octave brought up, as one wave per note.
+    const harm = new Float32Array(32);
+    for (let n = 1; n < 32; n += 2) harm[n] = (0.8 * 8 * (n % 4 === 1 ? 1 : -1)) / (Math.PI * n) ** 2;
+    harm[2] = 0.32;
+    harm[4] = 0.11;
+    this.pianoWave = ctx.createPeriodicWave(new Float32Array(32), harm, { disableNormalization: true });
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -176,16 +184,12 @@ export class Synth {
     lp.connect(shelf).connect(env).connect(this.out.piano);
     midis.forEach((m, i) => {
       const spread = i * 0.006; // a hint of a roll
-      for (const [type, mult, gain] of [['triangle', 1, 0.8], ['sine', 2, 0.32], ['sine', 4, 0.11]] as const) {
-        const o = ctx.createOscillator();
-        o.type = type;
-        o.frequency.value = mtof(m) * mult;
-        const g = ctx.createGain();
-        g.gain.value = gain;
-        o.connect(g).connect(lp);
-        o.start(t + spread);
-        o.stop(t + dur + 0.2);
-      }
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(this.pianoWave);
+      o.frequency.value = mtof(m);
+      o.connect(lp);
+      o.start(t + spread);
+      o.stop(t + dur + 0.2);
     });
   }
 
@@ -285,12 +289,31 @@ export interface Recorded {
 
 export const COUNT_IN = SLOTS_PER_BAR;
 
+/**
+ * How far ahead notes are queued, in seconds. A phone, busy drawing or feeding
+ * wireless headphones, can stall for a good part of a second; a computer rarely
+ * does. In the background, timers may only fire once a second.
+ */
+const AHEAD = { computer: 0.35, phone: 0.9, hidden: 2.5 };
+/** The device's own buffer, in seconds. Nobody plays this live, so steady beats quick. */
+const BUFFER = { computer: 0.05, phone: 0.2 };
+
+interface Anchor {
+  slot: number;
+  time: number;
+  bpm: number;
+  swing: number;
+}
+
 export class Player {
+  private device: 'phone' | 'computer' = matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer';
   private synth: Synth | null = null;
   private ctx: AudioContext | null = null;
   private timer = 0;
   private schedSlot = 0;
-  private anchor = { slot: 0, time: 0 };
+  /** Where the clock was last set, newest last. Notes already queued still follow the older ones. */
+  private anchors: Anchor[] = [];
+  private clock: { offset: number; lag: number; wall: number } | null = null;
   playing = false;
   bpm = 200;
   swing = 0.6;
@@ -299,39 +322,60 @@ export class Player {
 
   constructor(public timeline: Timeline, public gen: ImprovGenerator, public band: Band) {}
 
-  private beatDur() {
-    return 60 / this.bpm;
+  private setAnchor(slot: number, time: number) {
+    // Forget anchors that were never reached, and those no longer being heard.
+    const heard = (this.ctx?.currentTime ?? 0) - 2;
+    this.anchors = this.anchors.filter((a, i, all) => a.slot < slot && !(all[i + 1]?.time < heard));
+    this.anchors.push({ slot, time, bpm: this.bpm, swing: this.swing });
   }
 
-  slotTime(slot: number) {
-    return this.anchor.time + (swungBeats(slot, this.swing) - swungBeats(this.anchor.slot, this.swing)) * this.beatDur();
+  private slotTime(slot: number) {
+    const a = this.anchors[this.anchors.length - 1];
+    return a.time + (swungBeats(slot, a.swing) - swungBeats(a.slot, a.swing)) * 60 / a.bpm;
+  }
+
+  /**
+   * The audio time reaching the listener's ears. With a large buffer
+   * `currentTime` moves in big steps, so the system clock carries it smoothly
+   * from one step to the next. The lag of the output (a quarter of a second or
+   * more on wireless headphones) is taken off, so the drawing matches the sound.
+   */
+  private heardTime(ctx: AudioContext): number {
+    const wall = performance.now() / 1000;
+    const offset = ctx.currentTime - wall;
+    // The measured lag reads zero at first, so never go below the known buffer.
+    const lag = Math.max(ctx.outputLatency || 0, ctx.baseLatency || 0);
+    const c = this.clock;
+    if (!c || c.offset - offset > 0.5) this.clock = { offset, lag, wall }; // starting, or back from a pause
+    else {
+      const dt = wall - c.wall;
+      // Follow the top of each step; ease off slowly in case the clocks drift.
+      c.offset = Math.max(offset, c.offset - dt * 0.002);
+      c.lag += (lag - c.lag) * Math.min(1, dt * 2);
+      c.wall = wall;
+    }
+    return wall + this.clock!.offset - this.clock!.lag;
   }
 
   /** The (fractional) slot sounding now, or null when stopped. */
   now(): number | null {
     if (!this.ctx || !this.playing) return null;
-    const t = this.ctx.currentTime - (this.ctx.outputLatency || 0);
-    const beats = (t - this.anchor.time) / this.beatDur() + swungBeats(this.anchor.slot, this.swing);
+    const t = this.heardTime(this.ctx);
+    const { slot, time, bpm, swing } = [...this.anchors].reverse().find((a) => a.time <= t) ?? this.anchors[0];
+    const beats = (t - time) * bpm / 60 + swungBeats(slot, swing);
     const b = Math.floor(beats);
     const f = beats - b;
-    return 2 * b + (f < this.swing ? f / this.swing : 1 + (f - this.swing) / (1 - this.swing));
+    return 2 * b + (f < swing ? f / swing : 1 + (f - swing) / (1 - swing));
   }
 
   setTempo(bpm: number) {
-    if (this.synth && this.playing) {
-      const s = this.schedSlot;
-      this.anchor = { slot: s, time: this.slotTime(s) };
-    }
     this.bpm = bpm;
+    if (this.playing) this.setAnchor(this.schedSlot, this.slotTime(this.schedSlot));
   }
 
   setSwing(sw: number) {
-    if (this.synth && this.playing) {
-      const s = this.schedSlot;
-      const t = this.slotTime(s);
-      this.swing = sw;
-      this.anchor = { slot: s, time: t };
-    } else this.swing = sw;
+    this.swing = sw;
+    if (this.playing) this.setAnchor(this.schedSlot, this.slotTime(this.schedSlot));
   }
 
   setMute(ch: Channel, muted: boolean) {
@@ -341,7 +385,7 @@ export class Player {
 
   async start() {
     this.stop();
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    const ctx = new AudioContext({ latencyHint: BUFFER[this.device] });
     const synth = new Synth(ctx);
     this.ctx = ctx;
     this.synth = synth;
@@ -352,10 +396,17 @@ export class Player {
     this.recorded.lead = [];
     this.recorded.bars.clear();
     this.schedSlot = -COUNT_IN;
-    this.anchor = { slot: -COUNT_IN, time: ctx.currentTime + 0.12 };
+    this.anchors = [];
+    this.clock = null;
+    this.setAnchor(-COUNT_IN, ctx.currentTime + 0.2);
     this.playing = true;
     this.tick();
     this.timer = window.setInterval(() => this.tick(), 25);
+  }
+
+  /** Queue up extra at once, for when the page is about to go into the background. */
+  topUp() {
+    this.tick();
   }
 
   /** Wake the audio up again after a phone call or a spell in the background. */
@@ -375,10 +426,10 @@ export class Player {
   private tick() {
     const synth = this.synth;
     if (!synth) return;
-    // After a pause in the background, carry on from here instead of rushing to catch up.
-    const late = synth.ctx.currentTime - this.slotTime(this.schedSlot);
-    if (late > 0.3) this.anchor = { slot: this.schedSlot, time: synth.ctx.currentTime + 0.1 };
-    const horizon = synth.ctx.currentTime + 0.18;
+    // If the queue ran dry, carry on from here instead of rushing to catch up.
+    const { currentTime } = synth.ctx;
+    if (this.slotTime(this.schedSlot) < currentTime) this.setAnchor(this.schedSlot, currentTime + 0.1);
+    const horizon = currentTime + (document.hidden ? AHEAD.hidden : AHEAD[this.device]);
     while (this.slotTime(this.schedSlot) < horizon) {
       this.scheduleSlot(synth, this.schedSlot);
       this.schedSlot++;

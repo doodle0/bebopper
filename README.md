@@ -1,6 +1,6 @@
 # Bebopper
 
-Bebopper improvises bebop lines over a chord chart, with a rhythm section, for as long as you let it. It rests on one idea: **most of a bebop line can be described with three elements (arpeggios, enclosures and scales), and much of a line's character comes from how they are mixed.** You set that mix by dragging a dot inside a triangle, and hear the result within a beat or two.
+Bebopper improvises bebop lines over a chord chart, with a rhythm section, for as long as you let it. It rests on one idea: **most of a bebop line can be described with three elements (arpeggios, enclosures and scales), and much of a line's character comes from how they are mixed.** You set that mix by dragging a dot inside a triangle, and hear the result within a few beats.
 
 **[Play it in the browser](https://doodle0.github.io/bebopper/)**, or run it locally:
 

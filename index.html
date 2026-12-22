@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3fc4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bebopper">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
   <title>Bebopper</title>
   <meta name="claude:search" content="Bebopper is a bebop improvisation generator that plays endless solos over Rhythm Changes, Confirmation and Donna Lee with a swinging rhythm section. Drag a dot inside a triangle to mix arpeggios, enclosures and bebop scales, and watch each phrase appear on the chord chart and a piano roll labelled by pattern. It looks like a cobalt jazz record sleeve with condensed lettering.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,12 +24,15 @@
     <nav id="tunes" class="tunes" aria-label="Tune"></nav>
     <div class="transport">
       <button type="button" id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-stop" d="M6 6h12v12H6z"/></svg><span id="play-t">Play</span></button>
+      <button type="button" id="settings-t" class="ghostbtn" aria-expanded="false" aria-controls="controls">Settings</button>
+      <div id="controls" class="controls">
       <label class="slider"><span>Tempo <output id="tempo-v"></output></span><input type="range" id="tempo" min="80" max="320" step="2"></label>
       <label class="slider"><span>Swing <output id="swing-v"></output></span><input type="range" id="swing" min="0.5" max="0.72" step="0.01"></label>
       <label class="slider"><span>Phrasing <output id="space-v"></output></span><input type="range" id="space" min="0" max="1" step="0.05"></label>
       <label class="slider"><span>Harmony <output id="colour-v"></output></span><input type="range" id="colour" min="0" max="1" step="0.05"></label>
       <div id="mixer" class="mixer" role="group" aria-label="Band"></div>
       <button type="button" id="reset" class="ghostbtn">Reset settings</button>
+      </div>
     </div>
   </header>
 
@@ -61,14 +70,23 @@
   <section class="band library-band" aria-labelledby="lib-h">
     <h2 id="lib-h">Pattern library</h2>
     <div id="library" class="library"></div>
+    <section class="lib scale-list">
     <h3 class="scales-h">Eight-note scales</h3>
+    <div class="fold-body">
     <p class="scales-p">A seven-note scale plus one note, so that a chord falls on the beats (marked) and passing notes fall between. Barry Harris called several of these sixth-diminished scales: a sixth chord and a diminished chord, interleaved.</p>
     <ul id="scales" class="scales"></ul>
+    </div>
+    </section>
   </section>
 
   <footer class="band foot">
     <p>Changes: all three charts were checked against solo transcriptions in the Weimar Jazz Database, with a few common lead-sheet variants. A dominant that resolves to a minor chord takes a ♭9. Space bar plays and stops, and the arrow keys nudge the mix dot.</p>
   </footer>
+  <div class="dock" role="group" aria-label="Player">
+    <button type="button" id="dock-play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-stop" d="M6 6h12v12H6z"/></svg></button>
+    <div class="dock-chord"><b id="dock-chord"></b><small id="dock-next"></small></div>
+    <p id="dock-now"></p>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

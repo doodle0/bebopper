@@ -95,13 +95,32 @@ export class Ternary {
       const y = ((ev.clientY - r.top) / r.height) * H;
       this.set(toWeights(x, y));
     };
+    // A finger on the dot drags it. Anywhere else a tap moves the dot there and a
+    // swipe scrolls the page, which the triangle would otherwise block on a phone.
+    const onDot = (p: { clientX: number; clientY: number }) => {
+      const r = svg.getBoundingClientRect();
+      const [x, y] = toXY(this.value);
+      return Math.hypot(p.clientX - r.left - (x / W) * r.width, p.clientY - r.top - (y / H) * r.height) <= 40;
+    };
+    svg.addEventListener('touchstart', (ev) => { if (ev.touches.length === 1 && onDot(ev.touches[0])) ev.preventDefault(); }, { passive: false });
+    let tap: { id: number; x: number; y: number } | null = null;
     svg.addEventListener('pointerdown', (ev) => {
+      if (!ev.isPrimary) return;
+      if (ev.pointerType === 'touch' && !onDot(ev)) {
+        tap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+        return;
+      }
       svg.setPointerCapture(ev.pointerId);
       svg.classList.add('dragging');
-      fromEvent(ev);
+      if (ev.pointerType !== 'touch') fromEvent(ev);
     });
-    svg.addEventListener('pointermove', (ev) => { if (svg.hasPointerCapture(ev.pointerId)) fromEvent(ev); });
-    svg.addEventListener('pointerup', () => svg.classList.remove('dragging'));
+    svg.addEventListener('pointermove', (ev) => { if (svg.classList.contains('dragging') && svg.hasPointerCapture(ev.pointerId)) fromEvent(ev); });
+    svg.addEventListener('pointerup', (ev) => {
+      if (tap?.id === ev.pointerId && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) fromEvent(ev);
+      tap = null;
+      svg.classList.remove('dragging');
+    });
+    svg.addEventListener('pointercancel', () => { tap = null; svg.classList.remove('dragging'); });
     svg.addEventListener('keydown', (ev) => {
       const step = ev.shiftKey ? 16 : 5;
       const [x, y] = toXY(this.value);

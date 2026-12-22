@@ -214,7 +214,7 @@ export class Roll {
     ctx.font = '600 11px Inter, system-ui, sans-serif';
     ctx.fillStyle = colors.faint;
     ctx.textAlign = 'right';
-    ctx.fillText(`bars ${this.tl.local(start) / SLOTS_PER_BAR + 1}–${this.tl.local(start) / SLOTS_PER_BAR + this.bars}`, w - 6, 36);
+    if (w >= 420) ctx.fillText(`bars ${this.tl.local(start) / SLOTS_PER_BAR + 1}–${this.tl.local(start) / SLOTS_PER_BAR + this.bars}`, w - 6, 36);
     ctx.textAlign = 'left';
 
     const limit = now === null ? Infinity : now + 0.5;

@@ -358,6 +358,11 @@ export class Player {
     this.timer = window.setInterval(() => this.tick(), 25);
   }
 
+  /** Wake the audio up again after a phone call or a spell in the background. */
+  resume() {
+    if (this.playing && this.ctx?.state !== 'running') void this.ctx?.resume().catch(() => {});
+  }
+
   stop() {
     this.playing = false;
     window.clearInterval(this.timer);
@@ -370,6 +375,9 @@ export class Player {
   private tick() {
     const synth = this.synth;
     if (!synth) return;
+    // After a pause in the background, carry on from here instead of rushing to catch up.
+    const late = synth.ctx.currentTime - this.slotTime(this.schedSlot);
+    if (late > 0.3) this.anchor = { slot: this.schedSlot, time: synth.ctx.currentTime + 0.1 };
     const horizon = synth.ctx.currentTime + 0.18;
     while (this.slotTime(this.schedSlot) < horizon) {
       this.scheduleSlot(synth, this.schedSlot);

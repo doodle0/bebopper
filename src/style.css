@@ -28,7 +28,7 @@ h1, h2, h3 { font-family: var(--display); line-height: 1.05; margin: 0; font-wei
 h2 { font-size: clamp(28px, 3.4vw, 40px); }
 p { margin: 0; }
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--arp); outline-offset: 2px; }
 
 .band {
@@ -82,7 +82,7 @@ input[type=range] { width: 100%; accent-color: var(--arp); height: 28px; }
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
   padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; cursor: pointer;
 }
-.mixer input { accent-color: var(--arp); width: 16px; height: 16px; }
+.mixer input { flex: none; accent-color: var(--arp); width: 16px; height: 16px; }
 
 /* ------------------------------------------------------------- stage */
 .stage {
@@ -93,7 +93,7 @@ input[type=range] { width: 100%; accent-color: var(--arp); height: 28px; }
 }
 .mixpanel { display: grid; gap: 14px; }
 .tri-wrap { position: relative; padding: 26px 0 28px; }
-.ternary { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.ternary { width: 100%; height: auto; display: block; touch-action: pan-y pinch-zoom; cursor: crosshair; }
 .ternary .tri { fill: none; stroke: var(--ink); stroke-width: 2; }
 .ternary .grid { stroke: var(--ink); stroke-opacity: 0.14; stroke-width: 1; }
 .ternary .grid.mid { stroke-opacity: 0.3; }
@@ -176,7 +176,8 @@ input[type=range] { width: 100%; accent-color: var(--arp); height: 28px; }
 .lib li em { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.6; }
 .lib li.on { font-weight: 700; }
 .lib h4 { font-size: 19px; margin: 22px 0 0; }
-.scales-h { font-size: 30px; margin-top: 34px; padding-bottom: 6px; border-bottom: 6px solid var(--scale); }
+.scale-list { margin-top: 34px; }
+.lib .scales-h { border-color: var(--scale); }
 .scales-p { font-size: 15px; margin: 10px 0 8px; max-width: 80ch; opacity: 0.85; }
 .scales { list-style: none; margin: 0; padding: 0; }
 .scales li { display: grid; grid-template-columns: 220px 300px minmax(0, 1fr); gap: 4px 20px; align-items: center; padding: 7px 8px; border-bottom: 1px solid rgba(16, 36, 122, 0.12); font-size: 15px; }
@@ -202,8 +203,107 @@ input[type=range] { width: 100%; accent-color: var(--arp); height: 28px; }
   .scales li { grid-template-columns: minmax(0, 1fr); }
   .degs { max-width: 320px; }
   .row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sec { grid-column: 1 / -1; font-size: 18px; }
-  .bar { min-height: 70px; }
-  .slider { width: calc(50% - 14px); }
+  .sec { grid-column: 1 / -1; font-size: 18px; line-height: 1.1; }
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+  input[type=range] { height: 44px; }
+  .mixer label, .presets button, .ghostbtn { min-height: 44px; }
+}
+
+/* ------------------------------------------------------------- phones */
+/* Shown on phones only: a pinned player, and buttons that fold things away. */
+.dock, #settings-t, .fold { display: none; }
+.controls { display: contents; }
+
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .band { padding-block: 18px; }
+
+  /* Title and settings, then the tunes, then straight to the triangle. */
+  .top { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-top: max(12px, env(safe-area-inset-top, 0px)); padding-bottom: 14px; }
+  .brand h1 { font-size: 40px; }
+  .brand p, #play, .mixpanel h2 { display: none; }
+  .transport { display: contents; }
+  #settings-t { display: block; grid-column: 2; grid-row: 1; }
+  #settings-t[aria-expanded=true] { background: var(--ink); color: var(--bg); }
+  .tunes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); justify-content: stretch; gap: 6px; }
+  .tunes button { min-height: 44px; padding: 6px 4px; text-align: center; align-content: center; }
+  .tunes button b { font-size: 19px; white-space: nowrap; }
+  .tunes button small { display: none; }
+  .controls { display: none; }
+  .controls.open { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+  .controls .slider { width: auto; }
+  .controls .mixer { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, auto); }
+  .controls .mixer label { justify-content: center; padding: 0 6px; }
+  .controls #reset { grid-column: 1 / -1; }
+
+  .stage { gap: 26px; }
+  .mixpanel { max-width: none; gap: 12px; }
+  .tri-wrap { width: min(100%, 310px); margin: 0 auto; }
+  .presets { order: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * max(4vw, 16px)); padding-inline: max(4vw, 16px); }
+  .presets::-webkit-scrollbar { display: none; }
+  .presets button { flex: none; }
+  .mix { order: 2; gap: 2px; }
+  .mixpanel .hint { order: 3; }
+
+  /* The line comes before the chart. */
+  .tunehead { gap: 4px 12px; }
+  .tunehead h2 { font-size: 32px; }
+  #chart { order: 1; }
+  .line { margin-top: 0; padding: 12px 12px 10px; }
+  .line { display: grid; gap: 8px; }
+  .linehead { display: contents; }
+  #export { order: 1; justify-self: start; }
+  .linehead h2 { display: none; }
+  #now { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rollwrap { height: 200px; }
+  .bar { min-height: 0; padding-bottom: 3px; }
+  .bar canvas { height: 28px; margin-top: 2px; }
+  .group { margin-bottom: 2px; }
+
+  .library { gap: 0; margin-top: 10px; }
+  .scale-list { margin-top: 0; }
+  .lib h3 { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0; font-size: 24px; }
+  .lib .fold { display: block; width: 44px; height: 44px; padding: 0; background: none; border: 0; }
+  .fold::before { content: ""; position: absolute; inset: 0; }
+  .fold::after { content: ""; display: block; width: 11px; height: 11px; margin: 0 auto; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateY(-3px) rotate(45deg); }
+  .open .fold::after { transform: translateY(3px) rotate(225deg); }
+  .fold-body { display: none; padding-bottom: 18px; }
+  .open .fold-body { display: block; }
+
+  .dock {
+    position: fixed; z-index: 5; inset: auto 0 0; display: flex; align-items: center; gap: 14px;
+    min-height: 72px; background: var(--field); border-top: 1px solid var(--line);
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .dock .play { flex: none; width: 52px; padding: 0; justify-content: center; }
+  .dock-chord { flex: none; width: 76px; line-height: 1.1; }
+  .dock-chord b { display: block; font-family: var(--display); font-size: 28px; font-weight: 800; line-height: 1; white-space: nowrap; }
+  .dock-chord small { font-size: 13px; color: var(--faint); white-space: nowrap; }
+  #dock-now { flex: 1; font-size: 15px; line-height: 1.25; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #dock-now.arp { color: var(--arp); }
+  #dock-now.enc { color: var(--enc); }
+  #dock-now.scale { color: var(--scale); }
+}
+@media (max-width: 359px) {
+  .tunes button b { font-size: 16px; }
+  .controls .mixer { grid-template-columns: 1fr 1fr; }
+}
+/* A phone on its side: triangle on the left, music on the right. */
+@media (min-width: 640px) and (max-height: 500px) and (pointer: coarse) {
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tunes { grid-column: 2; grid-row: 1; justify-content: center; }
+  #settings-t { grid-column: 3; }
+  .controls.open { grid-template-columns: repeat(4, 1fr); }
+  .controls .mixer { grid-column: span 3; }
+  .controls #reset { grid-column: auto; }
+  .stage { grid-template-columns: 230px minmax(0, 1fr); }
+  .row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sec { grid-column: 1 / -1; font-size: 18px; line-height: 1.1; }
+  .presets { margin-inline: 0; padding-inline: 0; }
+  .mixrow { grid-template-columns: 5.4em 2.6em minmax(0, 1fr); font-size: 14px; }
+  .tri-wrap { width: 210px; }
 }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }

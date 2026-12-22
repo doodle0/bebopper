@@ -7,7 +7,7 @@ import { ALL_PATTERNS, ELEMENTS, ELEMENT_LABEL, Element, PatternBase } from './p
 import { EIGHT_NOTE } from './theory';
 import { Ternary } from './ternary';
 import { TUNES, Timeline } from './tunes';
-import { Chart, Roll, readColors } from './views';
+import { Chart, Roll, pretty, readColors } from './views';
 
 interface Settings {
   tune: string;
@@ -202,9 +202,9 @@ function start(hotData?: unknown) {
   $('library').innerHTML = ELEMENTS.map((e) => `
     <section class="lib ${e}">
       <h3>${ELEMENT_LABEL[e]}s</h3>
-      <p>${ELEMENT_BLURB[e]}</p>
+      <div class="fold-body"><p>${ELEMENT_BLURB[e]}</p>
       ${patternList(ALL_PATTERNS[e].filter((p) => !p.harris))}
-      ${ALL_PATTERNS[e].some((p) => p.harris) ? `<h4>From Barry Harris</h4><p>${HARRIS_BLURB[e]}</p>${patternList(ALL_PATTERNS[e].filter((p) => p.harris))}` : ''}
+      ${ALL_PATTERNS[e].some((p) => p.harris) ? `<h4>From Barry Harris</h4><p>${HARRIS_BLURB[e]}</p>${patternList(ALL_PATTERNS[e].filter((p) => p.harris))}` : ''}</div>
     </section>`).join('');
   $('scales').innerHTML = EIGHT_NOTE.map((s) => `
     <li id="esc-${s.id}">
@@ -212,6 +212,21 @@ function start(hotData?: unknown) {
       <span class="degs">${s.notes.map((n) => `<span class="${s.beat.includes(n) ? 'beat' : ''}">${DEGREE[n]}</span>`).join(' ')}</span>
       <span class="use">${s.use}</span>
     </li>`).join('');
+  // On phones each part of the library folds away; the button is hidden elsewhere.
+  document.querySelectorAll('.lib').forEach((lib, i) => {
+    const body = lib.querySelector('.fold-body')!;
+    body.id = `fold-${i}`;
+    const h = lib.querySelector('h3')!;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fold';
+    b.setAttribute('aria-controls', body.id);
+    b.setAttribute('aria-label', `Show ${h.textContent!.toLowerCase()}`);
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => b.setAttribute('aria-expanded', String(lib.classList.toggle('open'))));
+    h.append(b);
+  });
+  $('settings-t').addEventListener('click', () => $('settings-t').setAttribute('aria-expanded', String($('controls').classList.toggle('open'))));
   let activeScale = '';
   let activePat = '';
   function renderLibrary(now: number | null) {
@@ -280,10 +295,30 @@ function start(hotData?: unknown) {
   let active = false; // true from the click on, before the audio has started
   function setPlaying(on: boolean) {
     active = on;
-    $('play').classList.toggle('on', on);
-    $('play').setAttribute('aria-label', on ? 'Stop' : 'Play');
+    for (const id of ['play', 'dock-play']) {
+      $(id).classList.toggle('on', on);
+      $(id).setAttribute('aria-label', on ? 'Stop' : 'Play');
+    }
+    void keepAwake(on);
     $('play-t').textContent = on ? 'Stop' : 'Play';
   }
+
+  // Phones dim and lock while you only listen, so hold the screen on during a solo.
+  let wake: WakeLockSentinel | null = null;
+  async function keepAwake(on: boolean) {
+    try {
+      if (!on) { const w = wake; wake = null; await w?.release(); return; }
+      if (wake && !wake.released) return;
+      const w = await navigator.wakeLock?.request('screen');
+      if (w && !active) await w.release(); // stopped while we were asking
+      else wake = w ?? null;
+    } catch { /* unsupported, refused, or low battery */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !active) return;
+    void keepAwake(true); // the browser drops the lock whenever the page is hidden
+    player.resume();
+  });
 
   async function play() {
     if (active) {
@@ -292,6 +327,9 @@ function start(hotData?: unknown) {
       schedulePreview();
       return;
     }
+    // iPhones mute web audio with the silent switch unless the page says it is a player.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
     window.clearTimeout(previewTimer);
     makeGenerator(); // fresh line from bar 1
     band = new Band(timeline, gen.harmony);
@@ -305,7 +343,7 @@ function start(hotData?: unknown) {
     }
   }
 
-  $('play').addEventListener('click', () => void play());
+  for (const id of ['play', 'dock-play']) $(id).addEventListener('click', () => void play());
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
     if (e.code === 'Space' && !t.closest('button, input[type=checkbox]')) {
@@ -342,6 +380,17 @@ function start(hotData?: unknown) {
   scheme.addEventListener('change', () => (colors = readColors(document.body)));
   new MutationObserver(() => (colors = readColors(document.body))).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+  // The phone player bar: this chord, the next one, and the figure being played.
+  function renderDock(now: number | null) {
+    const at = Math.max(0, Math.floor(now ?? 0));
+    const cell = now === null ? undefined : gen.cells.find((c) => c.slot <= now && c.end > now);
+    const set = (id: string, text: string) => { if ($(id).textContent !== text) $(id).textContent = text; };
+    set('dock-chord', pretty(timeline.chordAt(at).symbol));
+    set('dock-next', now === null ? '' : `then ${pretty(timeline.chordAt(timeline.changeAfter(at)).symbol)}`);
+    set('dock-now', now === null ? timeline.tune.title : now < 0 ? 'Count-in…' : cell?.label.split(' · ')[0] ?? '…');
+    $('dock-now').className = cell?.el ?? '';
+  }
+
   let frame = 0;
   const loop = () => {
     const now = player.now();
@@ -351,6 +400,7 @@ function start(hotData?: unknown) {
     if (frame++ % 6 === 0) {
       renderMix();
       renderLibrary(now);
+      renderDock(now);
       const chorus = now === null ? 0 : Math.floor(Math.max(0, now) / timeline.length) + 1;
       $('chorus').textContent = now === null ? '' : now < 0 ? `count-in ${Math.floor((now + COUNT_IN) / 2) + 1}` : `chorus ${chorus}`;
     }
